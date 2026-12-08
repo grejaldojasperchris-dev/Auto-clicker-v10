@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Auto Clicker v6 — Dots &amp; Swipe</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b0f17;
+    color: #e6edf3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* Top Bar */
+  .top-bar {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(19, 26, 38, 0.94);
+    border: 1px solid #2b384e;
+    border-radius: 999px;
+    padding: 7px 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+  .top-brand {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: #79c0ff;
+  }
+  #topOnOffBtn {
+    border: 1.5px solid #3fb950;
+    border-radius: 999px;
+    padding: 6px 18px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #7ee787;
+    background: rgba(63, 185, 80, 0.14);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #topOnOffBtn.is-on {
+    border-color: #f85149;
+    color: #ffa198;
+    background: rgba(248, 81, 73, 0.18);
+  }
+
+  /* Floating Auto Clicker & Swipe Window */
+  #floatingWindow {
+    position: fixed;
+    top: 68px;
+    left: 14px;
+    width: 244px;
+    z-index: 85;
+    display: none;
+    background: #121824;
+    border: 1px solid #2d3b54;
+    border-radius: 16px;
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.75);
+    overflow: hidden;
+  }
+  #floatingWindow.open {
+    display: block;
+  }
+  .win-drag {
+    background: linear-gradient(90deg, rgba(88, 166, 255, 0.16), rgba(163, 113, 247, 0.14));
+    border-bottom: 1px solid #253147;
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    color: #e6edf3;
+    cursor: grab;
+    touch-action: none;
+  }
+  .win-body {
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .delay-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .delay-row label {
+    color: #9fb0c7;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .delay-row input {
+    width: 84px;
+    background: #0b0f17;
+    color: #e6edf3;
+    border: 1px solid #30415e;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    outline: none;
+  }
+
+  /* Distinct Pill / Outlined Button Styling */
+  .ui-btn {
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.08s ease, background 0.15s ease;
+  }
+  .ui-btn:active {
+    transform: scale(0.97);
+  }
+  .btn-add-dot {
+    background: rgba(88, 166, 255, 0.14);
+    border: 1.5px solid #58a6ff;
+    color: #9ecbff;
+  }
+  .btn-lock {
+    background: rgba(139, 148, 158, 0.12);
+    border: 1.5px solid #6e7681;
+    color: #c9d1d9;
+  }
+  .btn-lock.locked {
+    background: rgba(210, 153, 34, 0.2);
+    border-color: #e3b341;
+    color: #f2cc60;
+  }
+  .btn-activate {
+    background: rgba(63, 185, 80, 0.16);
+    border: 1.5px solid #3fb950;
+    color: #7ee787;
+  }
+  .btn-activate.running {
+    background: rgba(248, 81, 73, 0.22);
+    border-color: #f85149;
+    color: #ffa198;
+  }
+  .btn-clear {
+    background: transparent;
+    border: 1px dashed #f85149;
+    color: #ff7b72;
+    padding: 6px 10px;
+  }
+  .btn-group-add {
+    background: rgba(163, 113, 247, 0.18);
+    border: 1.5px solid #bc8cff;
+    color: #d2a8ff;
+    padding: 6px 10px;
+  }
+  .btn-remove-dot {
+    background: rgba(248, 81, 73, 0.16);
+    border: 1.5px solid #f85149;
+    color: #ffa198;
+  }
+  .btn-ghost-pill {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid #30415e;
+    color: #c9d1d9;
+  }
+
+  /* Tapered Group Connectors */
+  #connectorsSvg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 62;
+    pointer-events: none;
+  }
+
+  /* Draggable Click Dots (Can touch/overlap freely) */
+  .dot-marker {
+    position: fixed;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 800;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    padding: 3px;
+  }
+  .dot-marker.pulse {
+    transform: translate(-50%, -50%) scale(1.16);
+  }
+
+  /* Per-Dot Inspector GUI */
+  #dotInspector {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 244px;
+    z-index: 95;
+    display: none;
+    background: #141b29;
+    border: 1px solid #58a6ff;
+    border-radius: 16px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.82);
+    overflow: hidden;
+  }
+  #dotInspector.open {
+    display: block;
+  }
+  .insp-head {
+    background: #1b2538;
+    border-bottom: 1px solid #2b384e;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    color: #e6edf3;
+    cursor: grab;
+    touch-action: none;
+  }
+  .insp-body {
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .insp-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .insp-row input {
+    background: #0b0f17;
+    color: #e6edf3;
+    border: 1px solid #30415e;
+    border-radius: 999px;
+    padding: 5px 9px;
+    font-size: 12px;
+    font-weight: 700;
+    outline: none;
+  }
+  .group-tags-box {
+    max-height: 76px;
+    overflow-y: auto;
+    background: #0b0f17;
+    border: 1px solid #243046;
+    border-radius: 10px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .group-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #1a2336;
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .chip-del {
+    border: none;
+    border-radius: 999px;
+    background: rgba(248, 81, 73, 0.25);
+    color: #ffa198;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <span class="top-brand">Auto Clicker v6</span>
+  <button id="topOnOffBtn" class="ui-btn" onclick="toggleTopOnOff()">ON</button>
+</div>
+
+<svg id="connectorsSvg"></svg>
+
+<div id="floatingWindow">
+  <div id="winDragBar" class="win-drag">
+    <span>Auto Clicker &amp; Swipe</span>
+    <span style="font-size:10px;color:#8b949e;">DRAG</span>
+  </div>
+  <div class="win-body">
+    <div class="delay-row">
+      <label for="delaySecInput">Delay / Swipe (s):</label>
+      <input id="delaySecInput" type="number" min="0.02" max="60" step="0.05" value="0.5" onchange="onDelayChanged()" />
+    </div>
+    <button class="ui-btn btn-add-dot" onclick="createDot()">+ Add Click Dot</button>
+    <button id="lockDotsBtn" class="ui-btn btn-lock" onclick="toggleLockDots()">Lock Dots: OFF</button>
+    <button id="activateClickBtn" class="ui-btn btn-activate" onclick="toggleActivateClick()">Activate Click: OFF</button>
+    <button class="ui-btn btn-clear" onclick="clearAllDots()">Clear All Dots</button>
+  </div>
+</div>
+
+<div id="dotInspector">
+  <div id="inspDragBar" class="insp-head">
+    <span id="inspTitle">Edit Dot #1</span>
+    <button class="ui-btn btn-ghost-pill" style="padding:2px 8px;font-size:10px;" onclick="closeInspector()">X</button>
+  </div>
+  <div class="insp-body">
+    <div class="insp-row">
+      <input id="groupNumInput" type="number" min="1" step="1" placeholder="Group #" style="width:74px;" />
+      <button class="ui-btn btn-group-add" onclick="addGroupToSelectedDot()">Activate Group</button>
+    </div>
+    <div id="groupChipsList" class="group-tags-box"></div>
+    <div class="insp-row">
+      <label for="dotSizeInput" style="font-size:11px;color:#9fb0c7;">Dot Size (px):</label>
+      <input id="dotSizeInput" type="number" min="24" max="160" step="2" value="44" style="width:74px;" onchange="onDotSizeChanged()" />
+    </div>
+    <div class="insp-row">
+      <button class="ui-btn btn-remove-dot" style="flex:1;" onclick="removeSelectedDot()">Remove This Dot</button>
+      <button class="ui-btn btn-ghost-pill" onclick="closeInspector()">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const topOnOffBtn = document.getElementById("topOnOffBtn");
+const floatingWindow = document.getElementById("floatingWindow");
+const winDragBar = document.getElementById("winDragBar");
+const delaySecInput = document.getElementById("delaySecInput");
+const lockDotsBtn = document.getElementById("lockDotsBtn");
+const activateClickBtn = document.getElementById("activateClickBtn");
+const connectorsSvg = document.getElementById("connectorsSvg");
+
+const dotInspector = document.getElementById("dotInspector");
+const inspDragBar = document.getElementById("inspDragBar");
+const inspTitle = document.getElementById("inspTitle");
+const groupNumInput = document.getElementById("groupNumInput");
+const groupChipsList = document.getElementById("groupChipsList");
+const dotSizeInput = document.getElementById("dotSizeInput");
+
+let isTopOpen = false;
+let isClickingActive = false;
+let areDotsLocked = false;
+let clickDelay = 0.5;
+let dotCounter = 0;
+let selectedDot = null;
+let loopToken = 0;
+const dots = [];
+
+function onDelayChanged() {
+  const v = parseFloat(delaySecInput.value);
+  if (!Number.isNaN(v) && v >= 0.02) {
+    clickDelay = v;
+  } else {
+    delaySecInput.value = String(clickDelay);
+  }
+}
+
+function getSortedGroups(dot) {
+  return Object.keys(dot.groups)
+    .filter((k) => dot.groups[k])
+    .map(Number)
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b);
+}
+
+function getGroupColor(num) {
+  if (!num || num <= 0) return "#00aaff";
+  const hue = Math.round(((num * 0.19) % 1) * 360);
+  return `hsl(${hue}, 82%, 52%)`;
+}
+
+function getDotLabel(dot, gList) {
+  if (gList.length === 0) return `#${dot.id}`;
+  if (gList.length === 1) return `group ${gList[0]}`;
+  return `${gList.length}x group`;
+}
+
+function applyDotStyle(dot) {
+  const gList = getSortedGroups(dot);
+  dot.el.style.width = `${dot.size}px`;
+  dot.el.style.height = `${dot.size}px`;
+  dot.el.style.left = `${dot.x}px`;
+  dot.el.style.top = `${dot.y}px`;
+  dot.el.style.transform = "translate(-50%, -50%)";
+  dot.el.style.zIndex = `${70 + dot.id}`;
+  dot.el.style.backgroundColor = gList.length > 0 ? getGroupColor(gList[0]) : "#00aaff";
+  dot.el.style.fontSize = `${Math.max(9, Math.min(13, Math.round(dot.size * 0.24)))}px`;
+  dot.el.textContent = getDotLabel(dot, gList);
+}
+
+function redrawConnectors() {
+  connectorsSvg.innerHTML = "";
+  if (!isTopOpen || dots.length === 0) return;
+
+  const groupMap = new Map();
+  for (const d of dots) {
+    const gList = getSortedGroups(d);
+    for (const g of gList) {
+      if (!groupMap.has(g)) groupMap.set(g, []);
+      groupMap.get(g).push(d);
+    }
+  }
+
+  for (const [gNum, list] of groupMap.entries()) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => a.id - b.id);
+    const col = getGroupColor(gNum);
+
+    for (let i = 0; i < list.length - 1; i++) {
+      const a = list[i];
+      const b = list[i + 1];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 1) continue;
+
+      const segments = 12;
+      const segLen = dist / segments;
+      const ux = dx / dist;
+      const uy = dy / dist;
+
+      for (let s = 0; s < segments; s++) {
+        const tMid = (s + 0.5) / segments;
+        const thick = Math.max(4, a.size + (b.size - a.size) * tMid);
+        const cx = a.x + ux * ((s + 0.5) * segLen);
+        const cy = a.y + uy * ((s + 0.5) * segLen);
+
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", cx - ux * (segLen * 0.52));
+        line.setAttribute("y1", cy - uy * (segLen * 0.52));
+        line.setAttribute("x2", cx + ux * (segLen * 0.52));
+        line.setAttribute("y2", cy + uy * (segLen * 0.52));
+        line.setAttribute("stroke", col);
+        line.setAttribute("stroke-width", String(thick));
+        line.setAttribute("stroke-opacity", "0.45");
+        connectorsSvg.appendChild(line);
+      }
+    }
+  }
+}
+
+function renderGroupChips() {
+  groupChipsList.innerHTML = "";
+  if (!selectedDot) return;
+  const gList = getSortedGroups(selectedDot);
+  for (const g of gList) {
+    const chip = document.createElement("div");
+    chip.className = "group-chip";
+    chip.innerHTML = `<span>Group ${g}</span><button class="chip-del" onclick="removeGroupFromDot(${g})">X</button>`;
+    groupChipsList.appendChild(chip);
+  }
+}
+
+function addGroupToSelectedDot() {
+  if (!selectedDot) return;
+  const g = Math.floor(Number(groupNumInput.value) || 0);
+  if (g > 0) {
+    selectedDot.groups[g] = true;
+    groupNumInput.value = "";
+    applyDotStyle(selectedDot);
+    renderGroupChips();
+    redrawConnectors();
+  }
+}
+
+function removeGroupFromDot(g) {
+  if (!selectedDot) return;
+  delete selectedDot.groups[g];
+  applyDotStyle(selectedDot);
+  renderGroupChips();
+  redrawConnectors();
+}
+
+function onDotSizeChanged() {
+  if (!selectedDot) return;
+  const sz = Math.max(24, Math.min(160, Math.floor(Number(dotSizeInput.value) || 44)));
+  selectedDot.size = sz;
+  dotSizeInput.value = String(sz);
+  applyDotStyle(selectedDot);
+  redrawConnectors();
+}
+
+function openInspector(dot) {
+  if (areDotsLocked) return;
+  selectedDot = dot;
+  inspTitle.textContent = `Edit Dot #${dot.id}`;
+  groupNumInput.value = "";
+  dotSizeInput.value = String(dot.size);
+  renderGroupChips();
+  dotInspector.classList.add("open");
+}
+
+function closeInspector() {
+  dotInspector.classList.remove("open");
+  selectedDot = null;
+}
+
+function removeSelectedDot() {
+  if (!selectedDot) return;
+  const idx = dots.indexOf(selectedDot);
+  if (idx !== -1) {
+    dots[idx].el.remove();
+    dots.splice(idx, 1);
+  }
+  closeInspector();
+  redrawConnectors();
+}
+
+function createDot() {
+  dotCounter += 1;
+  const id = dotCounter;
+  const el = document.createElement("div");
+  el.className = "dot-marker";
+
+  const offset = ((id - 1) % 6) * 26;
+  const dot = {
+    id,
+    groups: {},
+    size: 44,
+    x: Math.min(window.innerWidth - 40, window.innerWidth * 0.5 + offset),
+    y: Math.min(window.innerHeight - 40, window.innerHeight * 0.45 + offset),
+    el
+  };
+
+  applyDotStyle(dot);
+  document.body.appendChild(el);
+  dots.push(dot);
+  redrawConnectors();
+
+  let dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+
+  el.addEventListener("pointerdown", (e) => {
+    if (areDotsLocked) return;
+    e.stopPropagation();
+    dragging = true;
+    moved = false;
+    sx = e.clientX;
+    sy = e.clientY;
+    ox = dot.x;
+    oy = dot.y;
+    el.setPointerCapture?.(e.pointerId);
+  });
+
+  el.addEventListener("pointermove", (e) => {
+    if (!dragging || areDotsLocked) return;
+    const dx = e.clientX - sx;
+    const dy = e.clientY - sy;
+    if (Math.hypot(dx, dy) > 5) moved = true;
+    if (moved) {
+      dot.x = Math.max(12, Math.min(window.innerWidth - 12, ox + dx));
+      dot.y = Math.max(54, Math.min(window.innerHeight - 12, oy + dy));
+      applyDotStyle(dot);
+      redrawConnectors();
+    }
+  });
+
+  const endDot = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    try { el.releasePointerCapture?.(e.pointerId); } catch (_) {}
+    if (!moved && !areDotsLocked) {
+      openInspector(dot);
+    }
+  };
+
+  el.addEventListener("pointerup", endDot);
+  el.addEventListener("pointercancel", endDot);
+}
+
+function toggleLockDots() {
+  areDotsLocked = !areDotsLocked;
+  if (areDotsLocked) {
+    lockDotsBtn.textContent = "Lock Dots: ON";
+    lockDotsBtn.classList.add("locked");
+    closeInspector();
+  } else {
+    lockDotsBtn.textContent = "Lock Dots: OFF";
+    lockDotsBtn.classList.remove("locked");
+  }
+}
+
+function pulseMarker(dot) {
+  dot.el.classList.add("pulse");
+  setTimeout(() => dot.el.classList.remove("pulse"), 110);
+}
+
+function dispatchClick(x, y) {
+  const target = document.elementFromPoint(x, y);
+  if (target && !floatingWindow.contains(target) && !dotInspector.contains(target) && target !== topOnOffBtn) {
+    try {
+      target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: x, clientY: y }));
+      target.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: x, clientY: y }));
+      target.click?.();
+    } catch (_) {}
+  }
+}
+
+function dispatchSwipe(a, b, durationSec, token) {
+  const startEl = document.elementFromPoint(a.x, a.y);
+  const endEl = document.elementFromPoint(b.x, b.y);
+  const steps = 8;
+  const stepWait = Math.max(10, (durationSec * 1000) / steps);
+
+  try {
+    startEl?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: a.x, clientY: a.y }));
+  } catch (_) {}
+
+  let i = 1;
+  function step() {
+    if (!isClickingActive || token !== loopToken) return;
+    const ix = a.x + ((b.x - a.x) * i) / steps;
+    const iy = a.y + ((b.y - a.y) * i) / steps;
+    const mEl = document.elementFromPoint(ix, iy) || startEl;
+    try {
+      mEl?.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: ix, clientY: iy }));
+    } catch (_) {}
+    if (i < steps) {
+      i += 1;
+      setTimeout(step, stepWait);
+    } else {
+      try {
+        (endEl || startEl)?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: b.x, clientY: b.y }));
+      } catch (_) {}
+    }
+  }
+  setTimeout(step, stepWait);
+}
+
+function runGroupBackAndForth(groupList, token) {
+  if (groupList.length === 1) {
+    const single = groupList[0];
+    function soloStep() {
+      if (!isClickingActive || token !== loopToken || !single.el.isConnected) return;
+      pulseMarker(single);
+      dispatchClick(single.x, single.y);
+      setTimeout(soloStep, Math.max(20, clickDelay * 1000));
+    }
+    soloStep();
+    return;
+  }
+
+  let idx = 0;
+  let dir = 1;
+
+  function swipeStep() {
+    if (!isClickingActive || token !== loopToken) return;
+    let nextIdx = idx + dir;
+    if (nextIdx >= groupList.length) {
+      dir = -1;
+      nextIdx = idx - 1;
+    } else if (nextIdx < 0) {
+      dir = 1;
+      nextIdx = idx + 1;
+    }
+
+    const dotA = groupList[idx];
+    const dotB = groupList[nextIdx];
+    if (!dotA?.el.isConnected || !dotB?.el.isConnected) return;
+
+    pulseMarker(dotA);
+    dispatchSwipe(dotA, dotB, clickDelay, token);
+    setTimeout(() => {
+      if (!isClickingActive || token !== loopToken) return;
+      pulseMarker(dotB);
+      idx = nextIdx;
+      setTimeout(swipeStep, 20);
+    }, Math.max(50, clickDelay * 1000));
+  }
+
+  swipeStep();
+}
+
+function stopClickingEngine() {
+  isClickingActive = false;
+  loopToken += 1;
+  activateClickBtn.textContent = "Activate Click: OFF";
+  activateClickBtn.classList.remove("running");
+}
+
+function startClickingEngine() {
+  stopClickingEngine();
+  if (dots.length === 0) return;
+
+  isClickingActive = true;
+  const token = loopToken;
+  activateClickBtn.textContent = "Activate Click: ON";
+  activateClickBtn.classList.add("running");
+
+  const soloDots = [];
+  const groupedMap = new Map();
+
+  for (const d of dots) {
+    const gList = getSortedGroups(d);
+    if (gList.length > 0) {
+      for (const gNum of gList) {
+        if (!groupedMap.has(gNum)) groupedMap.set(gNum, []);
+        groupedMap.get(gNum).push(d);
+      }
+    } else {
+      soloDots.push(d);
+    }
+  }
+
+  for (const sDot of soloDots) {
+    function clickLoop() {
+      if (!isClickingActive || token !== loopToken || !sDot.el.isConnected) return;
+      pulseMarker(sDot);
+      dispatchClick(sDot.x, sDot.y);
+      setTimeout(clickLoop, Math.max(20, clickDelay * 1000));
+    }
+    clickLoop();
+  }
+
+  for (const [, gList] of groupedMap.entries()) {
+    gList.sort((a, b) => a.id - b.id);
+    runGroupBackAndForth(gList, token);
+  }
+}
+
+function toggleActivateClick() {
+  if (isClickingActive) {
+    stopClickingEngine();
+  } else {
+    startClickingEngine();
+  }
+}
+
+function clearAllDots() {
+  stopClickingEngine();
+  closeInspector();
+  while (dots.length) {
+    dots.pop().el.remove();
+  }
+  dotCounter = 0;
+  redrawConnectors();
+}
+
+function toggleTopOnOff() {
+  if (!isTopOpen) {
+    isTopOpen = true;
+    topOnOffBtn.textContent = "OFF";
+    topOnOffBtn.classList.add("is-on");
+    floatingWindow.classList.add("open");
+    redrawConnectors();
+  } else {
+    isTopOpen = false;
+    stopClickingEngine();
+    closeInspector();
+    topOnOffBtn.textContent = "ON";
+    topOnOffBtn.classList.remove("is-on");
+    floatingWindow.classList.remove("open");
+    redrawConnectors();
+  }
+}
+
+function enableBoxDrag(handle, targetBox, minTop) {
+  let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  handle.addEventListener("pointerdown", (e) => {
+    if (e.target.tagName === "BUTTON") return;
+    dragging = true;
+    const r = targetBox.getBoundingClientRect();
+    ox = r.left;
+    oy = r.top;
+    sx = e.clientX;
+    sy = e.clientY;
+    handle.setPointerCapture?.(e.pointerId);
+  });
+  handle.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    targetBox.style.transform = "none";
+    const nx = Math.max(8, Math.min(window.innerWidth - targetBox.offsetWidth - 8, ox + (e.clientX - sx)));
+    const ny = Math.max(minTop, Math.min(window.innerHeight - targetBox.offsetHeight - 8, oy + (e.clientY - sy)));
+    targetBox.style.left = `${nx}px`;
+    targetBox.style.top = `${ny}px`;
+  });
+  const stop = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    try { handle.releasePointerCapture?.(e.pointerId); } catch (_) {}
+  };
+  handle.addEventListener("pointerup", stop);
+  handle.addEventListener("pointercancel", stop);
+}
+
+enableBoxDrag(winDragBar, floatingWindow, 60);
+enableBoxDrag(inspDragBar, dotInspector, 60);
+</script>
+</body>
+</html>
